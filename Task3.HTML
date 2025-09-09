@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Quiz Game</title>
+  <style>
+    :root {
+      --bg: #0f172a;         /* slate-900 */
+      --card: #111827;       /* gray-900 */
+      --muted: #94a3b8;      /* slate-400 */
+      --text: #e5e7eb;       /* gray-200 */
+      --brand: #6366f1;      /* indigo-500 */
+      --accent: #22c55e;     /* green-500 */
+      --danger: #ef4444;     /* red-500 */
+      --shadow: 0 20px 40px rgba(0,0,0,.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell,
+      Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 80% -10%, #1f2937 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100svh; display: grid; place-items: center; padding: 24px;
+    }
+    .app {
+      width: 100%; max-width: 920px; background: linear-gradient(180deg, #0b1220 0%, var(--card) 100%);
+      border: 1px solid rgba(148,163,184,.15); border-radius: 20px; padding: 28px; box-shadow: var(--shadow);
+    }
+    header { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .title { font-size: 22px; font-weight: 700; letter-spacing:.3px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .progress-wrap { display:flex; align-items:center; gap: 10px; }
+    .progress {
+      --p: 0%;
+      flex: 1; height: 10px; background: rgba(148,163,184,.15); border-radius: 999px; overflow: hidden; position: relative;
+    }
+    .progress::after { content: ""; position: absolute; inset: 0; width: var(--p); background: linear-gradient(90deg, var(--brand), #22d3ee);
+      border-radius: 999px; box-shadow: 0 0 0 1px rgba(99,102,241,.3) inset; }
+
+    .card { background: rgba(17,24,39,.6); border: 1px solid rgba(148,163,184,.15); border-radius:16px; padding:22px; }
+    .qtext { font-size: 20px; font-weight: 650; margin: 0 0 14px; }
+
+    .options { display: grid; gap: 12px; }
+    .option { display:flex; gap:12px; align-items:center; background: rgba(2,6,23,.5); border: 1px solid rgba(148,163,184,.18);
+      padding: 14px; border-radius: 12px; cursor: pointer; transition: transform .06s ease, border-color .1s;
+    }
+    .option:hover { transform: translateY(-1px); border-color: rgba(99,102,241,.6); }
+    .option input { accent-color: var(--brand); transform: scale(1.15); }
+    .option .label { flex: 1; }
+
+    .answer-input { width: 100%; padding: 12px 14px; border-radius: 12px; background: rgba(2,6,23,.5);
+      border: 1px solid rgba(148,163,184,.18); color: var(--text); font-size: 16px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+    .controls { display:flex; gap: 10px; justify-content: space-between; margin-top: 18px; flex-wrap: wrap; }
+    .left, .right { display:flex; gap:10px; }
+    button { appearance: none; border: 1px solid rgba(148,163,184,.18); background: #0b1220; color: var(--text);
+      padding: 10px 14px; border-radius: 12px; font-weight: 600; cursor: pointer; transition: transform .06s ease, opacity .12s ease, border-color .12s ease; }
+    button:hover { transform: translateY(-1px); border-color: rgba(99,102,241,.6); }
+    button.primary { background: linear-gradient(180deg, var(--brand), #4f46e5); border-color: transparent; }
+    button.ghost { background: transparent; }
+    button:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+    .error { color: var(--danger); font-size: 13px; margin-top: 10px; }
+
+    /* Results */
+    .result { display: none; }
+    .score { font-size: 24px; font-weight: 800; margin: 0 0 10px; }
+    .badge { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(148,163,184,.2); }
+    .good { color: #22c55e; border-color: rgba(34,197,94,.5); }
+    .okay { color: #eab308; border-color: rgba(234,179,8,.5); }
+    .bad  { color: var(--danger); border-color: rgba(239,68,68,.5); }
+
+    .review { margin-top: 16px; display: grid; gap: 12px; }
+    .revItem { border: 1px solid rgba(148,163,184,.18); background: rgba(15,23,42,.5); border-radius: 14px; padding: 14px; }
+    .revItem h4 { margin: 0 0 6px; font-size: 16px; }
+    .revItem .correct { color: var(--accent); }
+    .revItem .wrong { color: var(--danger); }
+
+    .footer { display:flex; justify-content: space-between; align-items: center; margin-top: 14px; color: var(--muted); font-size: 12px; }
+    .pill { padding: 6px 10px; border-radius: 999px; background: rgba(148,163,184,.12); border:1px solid rgba(148,163,184,.18); }
+
+    @media (max-width: 520px) {
+      .title { font-size: 18px; }
+      .qtext { font-size: 18px; }
+      .options { gap: 10px; }
+      .app { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Quiz Game">
+    <header>
+      <div>
+        <div class="title">Quiz Game Application</div>
+        <div class="muted">Single Choice • Multiple Select • Fill in the Blanks</div>
+      </div>
+      <div class="progress-wrap" style="min-width: 260px;">
+        <div class="muted" id="progressLabel">Q1/1</div>
+        <div class="progress" id="progress" style="--p:0%"></div>
+      </div>
+    </header>
+
+    <section class="card" id="quiz">
+      <p class="qtext" id="qtext">Loading…</p>
+      <div id="options" class="options" aria-live="polite"></div>
+      <div class="hint" id="hint"></div>
+      <div class="error" id="error" role="alert" aria-live="assertive"></div>
+      <div class="controls">
+        <div class="left">
+          <button id="btnPrev" class="ghost" type="button">⟵ Previous</button>
+          <button id="btnClear" class="ghost" type="button">Clear</button>
+        </div>
+        <div class="right">
+          <button id="btnRestart" class="ghost" type="button" title="Restart the quiz">Restart</button>
+          <button id="btnNext" class="primary" type="button">Next ⟶</button>
+          <button id="btnSubmit" class="primary" type="button" style="display:none">Submit</button>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="pill" id="typeBadge">Type</div>
+        <div class="pill" id="scorePreview">Score: 0</div>
+      </div>
+    </section>
+
+    <section class="card result" id="result">
+      <h2 class="score" id="finalScore">Your Score: 0</h2>
+      <div id="scoreBadge" class="badge">—</div>
+      <div class="review" id="review"></div>
+      <div class="controls" style="margin-top: 22px; justify-content: flex-end;">
+        <button id="btnTryAgain" class="primary" type="button">Try Again</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =====================
+    // Quiz Data Definition
+    // =====================
+    /**
+     * type: 'single' | 'multi' | 'fill'
+     * question: string
+     * options?: string[]
+     * correct: number | number[] | string[] (accepted answers for fill)
+     * points: number
+     * hint?: string
+     */
+    const questions = [
+      {
+        type: 'single',
+        question: 'Which HTML tag is used to create a hyperlink?',
+        options: ['<link>', '<a>', '<href>', '<url>'],
+        correct: 1,
+        points: 1,
+        hint: 'It stands for anchor.'
+      },
+      {
+        type: 'multi',
+        question: 'Which of the following are valid CSS units? (Select all that apply)',
+        options: ['px', 'kg', 'em', 'lightyear', 'rem', '%'],
+        correct: [0,2,4,5],
+        points: 2,
+        hint: 'Some are relative to font size.'
+      },
+      {
+        type: 'fill',
+        question: 'Fill in the blank: JavaScript runs primarily in the ______.',
+        correct: ['browser', 'web browser'],
+        points: 1,
+        hint: 'Where web pages live.'
+      },
+      {
+        type: 'single',
+        question: 'Which array method creates a new array with elements that pass a test?',
+        options: ['map()', 'forEach()', 'filter()', 'reduce()'],
+        correct: 2,
+        points: 2,
+        hint: 'It keeps only those that match.'
+      },
+      {
+        type: 'multi',
+        question: 'Select all primitive data types in JavaScript.',
+        options: ['string', 'object', 'boolean', 'number', 'array', 'symbol', 'bigint', 'function', 'undefined'],
+        correct: [0,2,3,5,6,8],
+        points: 3
+      },
+      {
+        type: 'fill',
+        question: 'Fill in the blank: The HTTP status code for “Not Found” is _____.',
+        correct: ['404', '404 not found', 'not found 404'],
+        points: 1
+      }
+    ];
+
+    // =====================
+    // State
+    // =====================
+    let idx = 0;                             // current question index
+    const answers = new Map();               // key: index, value: user answer
+    let score = 0;                           // running score (preview)
+
+    // =====================
+    // Elements
+    // =====================
+    const qtext = document.getElementById('qtext');
+    const optionsWrap = document.getElementById('options');
+    const errorEl = document.getElementById('error');
+    const hintEl = document.getElementById('hint');
+
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const btnRestart = document.getElementById('btnRestart');
+    const btnTryAgain = document.getElementById('btnTryAgain');
+    const btnClear = document.getElementById('btnClear');
+
+    const progress = document.getElementById('progress');
+    const progressLabel = document.getElementById('progressLabel');
+    const typeBadge = document.getElementById('typeBadge');
+    const scorePreview = document.getElementById('scorePreview');
+
+    const quizSection = document.getElementById('quiz');
+    const resultSection = document.getElementById('result');
+    const finalScoreEl = document.getElementById('finalScore');
+    const scoreBadge = document.getElementById('scoreBadge');
+    const review = document.getElementById('review');
+
+    // =====================
+    // Utils
+    // =====================
+    function setProgress(i) {
+      const pct = ((i) / questions.length) * 100;
+      progress.style.setProperty('--p', pct + '%');
+      progressLabel.textContent = `Q${i + 1}/${questions.length}`;
+    }
+
+    function normalizeText(s) {
+      return s.toLowerCase().trim().replace(/\s+/g, ' ');
+    }
+
+    function arraysEqual(a, b) {
+      if (a.length !== b.length) return false;
+      const A = [...a].sort();
+      const B = [...b].sort();
+      for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false;
+      return true;
+    }
+
+    function calcScore() {
+      let total = 0;
+      questions.forEach((q, i) => {
+        const ans = answers.get(i);
+        if (ans == null) return;
+        if (q.type === 'single') {
+          if (ans === q.correct) total += q.points;
+        } else if (q.type === 'multi') {
+          if (Array.isArray(ans) && arraysEqual(ans, q.correct)) total += q.points;
+        } else if (q.type === 'fill') {
+          const accepted = q.correct.map(normalizeText);
+          if (accepted.includes(normalizeText(ans))) total += q.points;
+        }
+      });
+      score = total;
+      scorePreview.textContent = `Score: ${score}`;
+    }
+
+    function renderQuestion() {
+      errorEl.textContent = '';
+      const q = questions[idx];
+      setProgress(idx);
+      calcScore();
+
+      qtext.innerHTML = q.question;
+      typeBadge.textContent = q.type === 'single' ? 'Single Choice' : q.type === 'multi' ? 'Multiple Select' : 'Fill in the Blanks';
+      hintEl.textContent = q.hint ? `Hint: ${q.hint}` : '';
+
+      optionsWrap.innerHTML = '';
+      if (q.type === 'single' || q.type === 'multi') {
+        const name = `q_${idx}`;
+        const prev = answers.get(idx);
+        q.options.forEach((opt, i) => {
+          const id = `${name}_${i}`;
+          const label = document.createElement('label');
+          label.className = 'option';
+          label.setAttribute('for', id);
+
+          const input = document.createElement('input');
+          input.type = q.type === 'single' ? 'radio' : 'checkbox';
+          input.name = name; input.id = id; input.value = i;
+          if (q.type === 'single' && prev === i) input.checked = true;
+          if (q.type === 'multi' && Array.isArray(prev) && prev.includes(i)) input.checked = true;
+          input.addEventListener('change', () => saveCurrentAnswer());
+
+          const span = document.createElement('div');
+          span.className = 'label';
+          span.textContent = opt;
+
+          label.appendChild(input);
+          label.appendChild(span);
+          optionsWrap.appendChild(label);
+        });
+      } else if (q.type === 'fill') {
+        const input = document.createElement('input');
+        input.type = 'text'; input.placeholder = 'Type your answer…';
+        input.className = 'answer-input'; input.autocomplete = 'off';
+        const prev = answers.get(idx);
+        if (typeof prev === 'string') input.value = prev;
+        input.addEventListener('input', () => saveCurrentAnswer());
+        optionsWrap.appendChild(input);
+      }
+
+      // Buttons and end-state
+      btnPrev.disabled = idx === 0;
+      btnNext.style.display = idx < questions.length - 1 ? 'inline-block' : 'none';
+      btnSubmit.style.display = idx === questions.length - 1 ? 'inline-block' : 'none';
+    }
+
+    function saveCurrentAnswer() {
+      const q = questions[idx];
+      if (q.type === 'single') {
+        const sel = optionsWrap.querySelector('input[type="radio"]:checked');
+        if (sel) answers.set(idx, Number(sel.value));
+      } else if (q.type === 'multi') {
+        const checks = [...optionsWrap.querySelectorAll('input[type="checkbox"]:checked')].map(el => Number(el.value));
+        answers.set(idx, checks);
+      } else if (q.type === 'fill') {
+        const val = optionsWrap.querySelector('input[type="text"]').value;
+        answers.set(idx, val);
+      }
+      calcScore();
+    }
+
+    function requireAnswered() {
+      const q = questions[idx];
+      const ans = answers.get(idx);
+      if (q.type === 'single') return typeof ans === 'number';
+      if (q.type === 'multi') return Array.isArray(ans) && ans.length > 0;
+      if (q.type === 'fill') return typeof ans === 'string' && ans.trim().length > 0;
+      return false;
+    }
+
+    function next() {
+      errorEl.textContent = '';
+      if (!requireAnswered()) {
+        errorEl.textContent = 'Please select or enter an answer before continuing.';
+        return;
+      }
+      if (idx < questions.length - 1) {
+        idx++;
+        renderQuestion();
+      }
+    }
+
+    function prev() {
+      errorEl.textContent = '';
+      if (idx > 0) { idx--; renderQuestion(); }
+    }
+
+    function clearAnswer() {
+      answers.delete(idx);
+      renderQuestion();
+    }
+
+    function restart() {
+      answers.clear();
+      idx = 0; score = 0;
+      quizSection.style.display = 'block';
+      resultSection.style.display = 'none';
+      renderQuestion();
+    }
+
+    function submitQuiz() {
+      if (!requireAnswered()) {
+        errorEl.textContent = 'Please answer the question before submitting.';
+        return;
+      }
+      calcScore();
+      // Build review
+      review.innerHTML = '';
+      let maxScore = questions.reduce((s, q) => s + q.points, 0);
+
+      questions.forEach((q, i) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'revItem';
+        const title = document.createElement('h4');
+        title.textContent = `Q${i+1}. ${q.question.replace(/<[^>]+>/g, '')}`;
+        const your = document.createElement('div');
+        const correct = document.createElement('div');
+
+        // Format answers
+        let yourAns = '—';
+        let correctAns = '—';
+        const user = answers.get(i);
+        const isCorrect = (() => {
+          if (q.type === 'single') {
+            yourAns = q.options?.[user] ?? '—';
+            correctAns = q.options?.[q.correct] ?? '—';
+            return user === q.correct;
+          } else if (q.type === 'multi') {
+            yourAns = Array.isArray(user) ? user.map(j => q.options[j]).join(', ') || '—' : '—';
+            correctAns = q.correct.map(j => q.options[j]).join(', ');
+            return Array.isArray(user) && arraysEqual(user, q.correct);
+          } else {
+            yourAns = typeof user === 'string' ? user : '—';
+            correctAns = Array.isArray(q.correct) ? q.correct.join(' / ') : String(q.correct);
+            const acc = (Array.isArray(q.correct) ? q.correct : [q.correct]).map(normalizeText);
+            return typeof user === 'string' && acc.includes(normalizeText(user));
+          }
+        })();
+
+        your.innerHTML = `<strong>Your answer:</strong> <span class="${isCorrect ? 'correct' : 'wrong'}">${yourAns || '—'}</span>`;
+        correct.innerHTML = `<strong>Correct answer:</strong> <span class="correct">${correctAns}</span>`;
+
+        wrap.appendChild(title);
+        wrap.appendChild(your);
+        wrap.appendChild(correct);
+        review.appendChild(wrap);
+      });
+
+      finalScoreEl.textContent = `Your Score: ${score} / ${maxScore}`;
+      const pct = (score / maxScore) * 100;
+      let badgeClass = 'bad';
+      let badgeText = 'Keep practicing!';
+      if (pct >= 80) { badgeClass = 'good'; badgeText = 'Excellent!'; }
+      else if (pct >= 50) { badgeClass = 'okay'; badgeText = 'Good effort!'; }
+      scoreBadge.className = `badge ${badgeClass}`;
+      scoreBadge.textContent = `${badgeText} (${Math.round(pct)}%)`;
+
+      quizSection.style.display = 'none';
+      resultSection.style.display = 'block';
+    }
+
+    // =====================
+    // Event wiring
+    // =====================
+    btnNext.addEventListener('click', next);
+    btnPrev.addEventListener('click', prev);
+    btnSubmit.addEventListener('click', submitQuiz);
+    btnRestart.addEventListener('click', restart);
+    btnTryAgain.addEventListener('click', restart);
+    btnClear.addEventListener('click', clearAnswer);
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (resultSection.style.display === 'block') return; // ignore on results
+      if (e.key === 'ArrowRight') next();
+      if (e.key === 'ArrowLeft') prev();
+    });
+
+    // Init
+    renderQuestion();
+  </script>
+</body>
+</html>
